@@ -21,6 +21,17 @@ For live mode add `TAVILY_API_KEY` and `ANTHROPIC_API_KEY` to `.env`, set `MOCK=
 
 Test set from the terminal: `python evaluate.py` (or the button on the Dashboard tab).
 
+## Sending an approved draft
+ZAMP never collects or stores a prospect's email address (see `PROCESS_MAP.md`'s compliance
+table), so once you **approve** or **edit** a draft, a "Ready to send?" box appears where you
+type the prospect's email address yourself. Clicking **Create Gmail draft** creates a draft in
+your own Gmail (never auto-sent — you still open Gmail and hit Send). It needs a one-time Gmail
+setup; see `gmail_sender.py`'s docstring, or `env.example` for the environment variables. Without
+that setup it just shows a clear message telling you what to do, instead of failing silently.
+
+Prefer the terminal? `send_agent.py` does the same thing as a CLI, plus a `--eml` fallback that
+needs no Gmail setup at all (writes a `.eml` file any mail client can open).
+
 ## The three tabs
 
 | Tab | What it's for |
@@ -39,9 +50,12 @@ Test set from the terminal: `python evaluate.py` (or the button on the Dashboard
 | `learning.py` | Turns a rejection reason into a rulebook change and replays it on past prospects. |
 | `evaluate.py` + `golden.json` | The test set (13 cases). |
 | `app.py` | Web server and API. |
-| `db.py` | SQLite: runs, reviews, rulebook versions, proposals. |
+| `db.py` | SQLite: runs, reviews, rulebook versions, proposals, sent drafts. |
 | `mock_data.py` | Invented pages and extractions for mock mode. |
 | `static/index.html` | The page. |
+| `gmail_sender.py` | Creates a Gmail draft from an approved email. Shared by the web app's "Send" button and `send_agent.py`. Never auto-sends. |
+| `gmail_auth_setup.py` | Run once, locally, to authorize Gmail for a deployed server (e.g. Render) — prints a refresh token to put in your environment variables. |
+| `send_agent.py` | CLI alternative to the "Send" button: `list` / `send <run_id>` / `history`, with a `--eml` fallback that skips Gmail entirely. |
 
 ## Demo script (5 minutes)
 1. **Happy path:** Priya Raman. Point at the dropped invented fact in step 3, the scores in step 7, the [1][2] sources.

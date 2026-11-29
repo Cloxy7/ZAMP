@@ -16,6 +16,7 @@ const Backend={
   persist();let proposal=null,message=null;
   if(pl.reason){try{proposal=propose(row,pl.reason,pl.detail)}catch(e){message=e.message}}
   return{ok:true,proposal,message}},
+ async send(id,to){throw new Error("This browser-only demo has no server, so it can't create a real Gmail draft. Run the Python app (app.py) to try sending for real.")},
  async runs(){return[...DB.runs].reverse().map(r=>({...r,result:{...r.result,run_id:r.id,review:r.review}}))},
  async proposals(){return DB.proposals.filter(p=>p.state==="open").reverse()},
  async acceptProposal(id){const p=DB.proposals.find(x=>x.id==id);if(!p||p.state!=="open")throw new Error("This change is no longer open.");

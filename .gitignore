@@ -1,0 +1,10 @@
+.env
+venv/
+__pycache__/
+*.pyc
+runs.db
+.cache/
+
+# Gmail OAuth secrets (see gmail_sender.py / gmail_auth_setup.py) — never commit these
+credentials.json
+token.json

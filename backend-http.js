@@ -11,6 +11,7 @@ const Backend={
   es.onmessage=m=>{const e=JSON.parse(m.data);if(e.result){es.close();e.result.review="pending";resolve(e.result)}else onEvent(e)};
   es.onerror=()=>{es.close();reject(new Error("Lost the connection to the server. Check the terminal for an error."))}})},
  async review(id,pl){return this._j(`/runs/${id}/review`,{method:"POST",body:JSON.stringify(pl)})},
+ async send(id,to){return this._j(`/runs/${id}/send`,{method:"POST",body:JSON.stringify({to})})},
  async runs(){return(await this._j("/runs")).map(r=>({...r,ts:r.ts*1000}))},
  async proposals(){return this._j("/proposals")},
  async acceptProposal(id){return this._j(`/proposals/${id}/accept`,{method:"POST"})},
