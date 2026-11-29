@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
-import evaluate, learning, pipeline, research, rules
+import evaluate, gmail_sender, learning, pipeline, research, rules
 from db import q
 
 log = logging.getLogger("opener")
@@ -60,11 +60,16 @@ def run(name: str, company: str, rep: str = "Rep", pick: int | None = None):
     return StreamingResponse(stream(), media_type="text/event-stream")
 
 
+def _sent_info(run_id):
+    row = q("SELECT recipient, mode, ts FROM agent_sends WHERE run_id = ? AND status = 'ok'", (run_id,)).fetchone()
+    return {"to": row["recipient"], "mode": row["mode"], "ts": row["ts"]} if row else None
+
+
 def _row(r):
     return {"id": r["id"], "ts": r["ts"], "name": r["name"], "company": r["company"], "status": r["status"],
             "review": r["review"], "review_note": r["review_note"], "version": r["rulebook_version"],
             "cost": r["cost"], "duration": r["duration"], "result": {**json.loads(r["result"]), "run_id": r["id"],
-                                                                      "review": r["review"]}}
+                                                                      "review": r["review"], "sent": _sent_info(r["id"])}}
 
 
 @app.get("/runs")
@@ -101,6 +106,40 @@ def review(run_id: int, rv: Review):
         except ValueError as e:
             return {"ok": True, "proposal": None, "message": str(e)}
     return {"ok": True, "proposal": proposal}
+
+
+class SendDraft(BaseModel):
+    to: str
+
+
+@app.post("/runs/{run_id}/send")
+def send_draft(run_id: int, sd: SendDraft):
+    """Creates a Gmail DRAFT from an already-approved/edited email. Never sends it —
+    the rep still opens Gmail and hits Send themselves. ZAMP never stores a prospect's
+    email address (see PROCESS_MAP.md's compliance table), so the rep supplies it here,
+    at send time, same as the opt-in step everywhere else in this app."""
+    row = q("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "Run not found.")
+    if row["review"] not in ("approved", "edited"):
+        raise HTTPException(400, "Only a draft you've approved or edited can be sent.")
+    if _sent_info(run_id):
+        raise HTTPException(400, "A draft for this prospect was already sent.")
+    to_addr = (sd.to or "").strip()
+    if not to_addr or "@" not in to_addr:
+        raise HTTPException(400, "That doesn't look like an email address.")
+    result = json.loads(row["result"])
+    try:
+        gmail_sender.create_draft(to_addr, result["subject"], result["body"])
+    except gmail_sender.NotConfigured as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        q("INSERT OR REPLACE INTO agent_sends (run_id, ts, recipient, mode, status) VALUES (?, ?, ?, ?, ?)",
+          (run_id, time.time(), to_addr, "gmail_draft", f"error: {e}"))
+        raise HTTPException(502, f"Gmail wouldn't create the draft: {e}")
+    q("INSERT OR REPLACE INTO agent_sends (run_id, ts, recipient, mode, status) VALUES (?, ?, ?, ?, ?)",
+      (run_id, time.time(), to_addr, "gmail_draft", "ok"))
+    return {"ok": True, "sent": _sent_info(run_id)}
 
 
 @app.get("/proposals")

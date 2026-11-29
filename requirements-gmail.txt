@@ -1,0 +1,5 @@
+# Optional: only needed for the "Create Gmail draft" button / send_agent.py.
+# ZAMP itself (app.py) runs fine without these.
+google-auth
+google-auth-oauthlib
+google-api-python-client

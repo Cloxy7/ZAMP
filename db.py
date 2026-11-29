@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS rulebook_versions (
 CREATE TABLE IF NOT EXISTS proposals (
   id INTEGER PRIMARY KEY, ts REAL, run_id INTEGER, note TEXT, yaml TEXT,
   replay TEXT, state TEXT DEFAULT 'open');
+CREATE TABLE IF NOT EXISTS agent_sends (
+  run_id INTEGER PRIMARY KEY, ts REAL, recipient TEXT, mode TEXT, status TEXT);
 """)
 
 

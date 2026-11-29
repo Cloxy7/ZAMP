@@ -219,7 +219,12 @@ function renderResult(animate){const r=cur;if(!r)return;let h="";
  $("#result").innerHTML=h;wireResult()}
 function reviewBar(r){if(!r.run_id)return"";
  if(r.review&&r.review!=="pending"){const m={approved:["s-ok","check","You approved this draft"],edited:["s-ok","pen","You approved it with your edits"],rejected:["s-bad","stop","You rejected this draft"]}[r.review];
-  return`<div class="reviewbar"><span class="reviewed status ${m[0]}">${IC[m[1]]}${m[2]}</span></div>`}
+  const top=`<div class="reviewbar"><span class="reviewed status ${m[0]}">${IC[m[1]]}${m[2]}</span></div>`;
+  if(r.review==="rejected")return top;
+  if(r.sent)return top+`<div class="reviewbar"><span class="status s-ok">${IC.mail}Gmail draft created for ${esc(r.sent.to)} · open Gmail to review and send it</span></div>`;
+  return top+`<div class="reviewbar" id="sendbar"><span class="grow muted" style="font-size:13px">Ready to send?</span>
+   <input id="sendTo" type="email" placeholder="prospect@company.com" style="flex:2;min-width:200px">
+   <button class="btn ok" type="button" id="sendBtn">${IC.mail}Create Gmail draft</button></div>`}
  return`<div class="reviewbar" id="rbar"><span class="grow muted" style="font-size:13px">Is this good enough to send?</span>
   <button class="btn danger" type="button" data-act="reject">${IC.stop}Reject</button><button class="btn ghost" type="button" data-act="edit">${IC.pen}Edit</button><button class="btn ok" type="button" data-act="approve">${IC.check}Approve</button></div><div id="revform"></div>`}
 const reasonSel=id=>`<select id="${id}"><option value="">Just this email, nothing to learn</option>${Object.entries(INFO.reasons).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("")}</select>`;
@@ -228,6 +233,13 @@ function wireResult(){
  $$("#result [data-person]").forEach(b=>b.onclick=()=>go(b.dataset.person,cur.company));
  $$("#result .cite").forEach(c=>{const on=v=>{const s=$("#src"+c.dataset.src);if(s)s.classList.toggle("hot",v);c.classList.toggle("hot",v)};
   c.onmouseenter=()=>on(true);c.onmouseleave=()=>on(false);c.onfocus=()=>on(true);c.onblur=()=>on(false);c.onclick=()=>$("#src"+c.dataset.src)?.scrollIntoView({behavior:"smooth",block:"center"})});
+ const sbar=$("#sendbar");
+ if(sbar){const btn=sbar.querySelector("#sendBtn");
+  btn.onclick=async()=>{const to=$("#sendTo").value.trim();const old=sbar.querySelector(".callout");if(old)old.remove();
+   if(!to||!to.includes("@")){sbar.insertAdjacentHTML("beforeend",`<div class="callout bad" style="width:100%">${IC.stop}<span>Enter a valid email address.</span></div>`);return}
+   btn.disabled=true;btn.innerHTML='<span class="spin"></span>Creating…';
+   try{const res=await Backend.send(cur.run_id,to);cur.sent=res.sent||{to,mode:"gmail_draft"};renderResult(false)}
+   catch(e){btn.disabled=false;btn.innerHTML=`${IC.mail}Create Gmail draft`;sbar.insertAdjacentHTML("beforeend",`<div class="callout bad" style="width:100%">${IC.stop}<span>${esc(e.message)}</span></div>`)}}}
  const bar=$("#rbar");if(!bar)return;
  bar.querySelector("[data-act=approve]").onclick=()=>send({action:"approved"});
  bar.querySelector("[data-act=edit]").onclick=()=>{const b=$("#mailBody");b.innerHTML=`<label for="edBody">Your version</label><textarea id="edBody" rows="12"></textarea>`;$("#edBody").value=cur.body;
